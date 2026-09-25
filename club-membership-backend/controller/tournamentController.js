@@ -19,29 +19,43 @@ export const listTournaments = async (req, res) => {
   }
 };
 
-/* Create a new tournament. Optionally activate it immediately (closing any other open one). */
 export const createTournament = async (req, res) => {
   try {
-    const { name, activate } = req.body;
+    const { name, activate, sport } = req.body;
     if (!name || !name.trim()) {
-      return res.status(400).json({ success: false, message: "Tournament name is required" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Tournament name is required" });
     }
+
+    const normalizedSport = sport === "cricket" ? "cricket" : "football";
 
     const existing = await Tournament.findOne({ name: name.trim() });
     if (existing) {
-      return res.status(409).json({ success: false, message: "A tournament with this name already exists" });
+      return res
+        .status(409)
+        .json({
+          success: false,
+          message: "A tournament with this name already exists",
+        });
     }
 
     if (activate) {
-      await Tournament.updateMany({ isActive: true }, { $set: { isActive: false } });
+      await Tournament.updateMany(
+        { isActive: true },
+        { $set: { isActive: false } },
+      );
     }
 
     const tournament = await Tournament.create({
       name: name.trim(),
+      sport: normalizedSport,
       isActive: !!activate,
     });
 
-    res.status(201).json({ success: true, message: "Tournament created", tournament });
+    res
+      .status(201)
+      .json({ success: true, message: "Tournament created", tournament });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -53,10 +67,15 @@ export const activateTournament = async (req, res) => {
     const { id } = req.params;
     const tournament = await Tournament.findById(id);
     if (!tournament) {
-      return res.status(404).json({ success: false, message: "Tournament not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Tournament not found" });
     }
 
-    await Tournament.updateMany({ _id: { $ne: id } }, { $set: { isActive: false } });
+    await Tournament.updateMany(
+      { _id: { $ne: id } },
+      { $set: { isActive: false } },
+    );
     tournament.isActive = true;
     await tournament.save();
 
@@ -75,7 +94,9 @@ export const closeTournament = async (req, res) => {
   try {
     const tournament = await Tournament.findById(req.params.id);
     if (!tournament) {
-      return res.status(404).json({ success: false, message: "Tournament not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Tournament not found" });
     }
     tournament.isActive = false;
     await tournament.save();
@@ -94,7 +115,9 @@ export const closeTournament = async (req, res) => {
 export const deleteTournament = async (req, res) => {
   try {
     const { id } = req.params;
-    const playerCount = await PlayerRegistration.countDocuments({ tournament: id });
+    const playerCount = await PlayerRegistration.countDocuments({
+      tournament: id,
+    });
     if (playerCount > 0) {
       return res.status(400).json({
         success: false,
@@ -103,7 +126,9 @@ export const deleteTournament = async (req, res) => {
     }
     const tournament = await Tournament.findByIdAndDelete(id);
     if (!tournament) {
-      return res.status(404).json({ success: false, message: "Tournament not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Tournament not found" });
     }
     res.status(200).json({ success: true, message: "Tournament deleted" });
   } catch (error) {

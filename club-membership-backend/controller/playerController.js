@@ -5,6 +5,19 @@ import Junior from "../models/Juniors.js";
 
 const getActiveTournament = () => Tournament.findOne({ isActive: true });
 
+// Valid positions per sport — shared source of truth for validation
+const POSITIONS_BY_SPORT = {
+  football: [
+    "Goalkeeper",
+    "Defender",
+    "Midfielder",
+    "Forward",
+    "Winger",
+    "Striker",
+  ],
+  cricket: ["Batsman", "Bowler", "All-Rounder", "Wicket-Keeper"],
+};
+
 const STATIC_VALID_UPTO = new Date("2027-03-31");
 
 const isMembershipExpired = (user) => {
@@ -16,7 +29,7 @@ const isMembershipExpired = (user) => {
   return effectiveExpiry.getTime() < Date.now();
 };
 
-// Juniors only store dob, not age  derive it, and don't blow up if dob is missing.
+// Juniors only store dob, not age — derive it, and don't blow up if dob is missing.
 const calcAgeFromDob = (dob) => {
   if (!dob) return null;
   const birth = new Date(dob);
@@ -37,7 +50,7 @@ const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /* Fetch member details by membershipId, scoped to whichever tournament is currently open.
    Tries the approved-User registry first; if nothing matches there, falls back to the
    Junior registry. Juniors have no membershipStatus/expiryDate, so `membershipExpired`
-   is always false for them  there is nothing to expire. */
+   is always false for them — there is nothing to expire. */
 export const fetchMemberByMembershipId = async (req, res) => {
   try {
     const activeTournament = await getActiveTournament();
@@ -83,11 +96,18 @@ export const fetchMemberByMembershipId = async (req, res) => {
           membershipId: user.membershipId,
         },
         membershipExpired: isMembershipExpired(user),
-        tournament: { _id: activeTournament._id, name: activeTournament.name },
+        tournament: {
+          _id: activeTournament._id,
+          name: activeTournament.name,
+          sport: activeTournament.sport,
+        },
+        positions:
+          POSITIONS_BY_SPORT[activeTournament.sport] ||
+          POSITIONS_BY_SPORT.football,
       });
     }
 
-    /* 2) Fall back to Junior registry  no expiry concept applies here */
+    /* 2) Fall back to Junior registry — no expiry concept applies here */
     const junior = await Junior.findOne({
       membershipId: {
         $regex: `^${escapeRegExp(membershipId.trim())}$`,
@@ -125,8 +145,15 @@ export const fetchMemberByMembershipId = async (req, res) => {
         bloodGroup: null,
         membershipId: junior.membershipId,
       },
-      membershipExpired: false, // juniors never expire  nothing to check
-      tournament: { _id: activeTournament._id, name: activeTournament.name },
+      membershipExpired: false, // juniors never expire — nothing to check
+      tournament: {
+        _id: activeTournament._id,
+        name: activeTournament.name,
+        sport: activeTournament.sport,
+      },
+      positions:
+        POSITIONS_BY_SPORT[activeTournament.sport] ||
+        POSITIONS_BY_SPORT.football,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -152,7 +179,16 @@ export const registerPlayer = async (req, res) => {
       .trim()
       .toUpperCase();
 
-    /* 1) Regular approved member  expiry check applies */
+    const validPositions =
+      POSITIONS_BY_SPORT[activeTournament.sport] || POSITIONS_BY_SPORT.football;
+    if (!validPositions.includes(position)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid position for a ${activeTournament.sport} tournament. Choose one of: ${validPositions.join(", ")}.`,
+      });
+    }
+
+    /* 1) Regular approved member — expiry check applies */
     const user = await User.findOne({
       membershipId: idUpper,
       membershipStatus: "approved",
@@ -184,6 +220,7 @@ export const registerPlayer = async (req, res) => {
         userId: user._id,
         tournament: activeTournament._id,
         tournamentName: activeTournament.name,
+        sport: activeTournament.sport,
         name: user.name,
         age: user.age,
         phone: user.phone,
@@ -199,7 +236,7 @@ export const registerPlayer = async (req, res) => {
       });
     }
 
-    /* 2) Junior fallback  no expiry check, since Junior has no such field */
+    /* 2) Junior fallback — no expiry check, since Junior has no such field */
     const junior = await Junior.findOne({
       membershipId: {
         $regex: `^${escapeRegExp(String(membershipId || "").trim())}$`,
@@ -231,6 +268,7 @@ export const registerPlayer = async (req, res) => {
       juniorId: junior._id,
       tournament: activeTournament._id,
       tournamentName: activeTournament.name,
+      sport: activeTournament.sport,
       name: junior.name,
       age: calcAgeFromDob(junior.dob),
       phone: junior.mobile,
@@ -264,7 +302,7 @@ export const getAllPlayers = async (req, res) => {
 
     const players = await PlayerRegistration.find(filter)
       .sort({ createdAt: -1 })
-      .populate("tournament", "name isActive");
+      .populate("tournament", "name isActive sport");
 
     res.status(200).json({ success: true, players });
   } catch (error) {

@@ -12,6 +12,11 @@ const POSITION_COLORS = {
   Forward: { bg: "#FDF4FF", text: "#7E22CE", border: "#E9D5FF" },
   Winger: { bg: "#FFFBEB", text: "#B45309", border: "#FDE68A" },
   Striker: { bg: "#FFF1F2", text: "#BE123C", border: "#FECDD3" },
+  // NEW: cricket
+  Batsman: { bg: "#EFF6FF", text: "#1D4ED8", border: "#BFDBFE" },
+  Bowler: { bg: "#FFF1F2", text: "#BE123C", border: "#FECDD3" },
+  "All-Rounder": { bg: "#F0FDF4", text: "#15803D", border: "#BBF7D0" },
+  "Wicket-Keeper": { bg: "#FDF4FF", text: "#7E22CE", border: "#E9D5FF" },
 };
 
 const POSITIONS_ORDER = [
@@ -21,6 +26,10 @@ const POSITIONS_ORDER = [
   "Forward",
   "Winger",
   "Striker",
+  "Batsman",
+  "Bowler",
+  "All-Rounder",
+  "Wicket-Keeper", // NEW
 ];
 
 function PositionBadge({ position }) {
@@ -160,6 +169,7 @@ export default function PlayersAdmin() {
   const [activeTab, setActiveTab] = useState("all"); // "all" | tournament._id
   const [showTournamentManager, setShowTournamentManager] = useState(false);
   const [newTournamentName, setNewTournamentName] = useState("");
+  const [newTournamentSport, setNewTournamentSport] = useState("football");
   const [creatingTournament, setCreatingTournament] = useState(false);
   const [tournamentActionError, setTournamentActionError] = useState("");
 
@@ -201,9 +211,11 @@ export default function PlayersAdmin() {
     try {
       await axios.post(`${API}/api/players/tournaments`, {
         name: newTournamentName.trim(),
-        activate: true, // new tournament opens immediately and closes any other
+        sport: newTournamentSport, // NEW
+        activate: true,
       });
       setNewTournamentName("");
+      setNewTournamentSport("football"); // reset
       await fetchTournaments();
     } catch (err) {
       setTournamentActionError(
@@ -361,7 +373,29 @@ export default function PlayersAdmin() {
                 ✕
               </button>
             </div>
+            {/* NEW: Sport selector */}
+            <div className="flex gap-2 mb-2">
+              {[
+                { value: "football", label: "⚽ Football" },
+                { value: "cricket", label: "🏏 Cricket" },
+              ].map((s) => (
+                <button
+                  key={s.value}
+                  type="button"
+                  onClick={() => setNewTournamentSport(s.value)}
+                  className={`flex-1 h-9 rounded-xl text-xs font-bold border transition-all
+        ${
+          newTournamentSport === s.value
+            ? "bg-blue-500 border-blue-500 text-white"
+            : "bg-white border-blue-100 text-slate-500 hover:border-blue-300"
+        }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
 
+            {/* existing create-name input row stays as-is below this */}
             {/* Create new */}
             <div className="flex gap-2 mb-2">
               <input
@@ -409,7 +443,8 @@ export default function PlayersAdmin() {
                       {t.name}
                     </p>
                     <p className="text-[11px] text-slate-400">
-                      {t.playerCount} player{t.playerCount !== 1 ? "s" : ""}
+                      {t.playerCount} player{t.playerCount !== 1 ? "s" : ""} ·{" "}
+                      {t.sport === "cricket" ? "🏏 Cricket" : "⚽ Football"}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -505,15 +540,16 @@ export default function PlayersAdmin() {
                 key={t._id}
                 onClick={() => setActiveTab(t._id)}
                 className={`h-9 px-4 rounded-xl text-xs font-bold border transition-all whitespace-nowrap flex items-center gap-1.5
-                  ${
-                    activeTab === t._id
-                      ? "bg-blue-500 border-blue-500 text-white"
-                      : "bg-white border-blue-100 text-slate-500 hover:border-blue-300"
-                  }`}
+        ${
+          activeTab === t._id
+            ? "bg-blue-500 border-blue-500 text-white"
+            : "bg-white border-blue-100 text-slate-500 hover:border-blue-300"
+        }`}
               >
                 {t.isActive && (
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 )}
+                <span>{t.sport === "cricket" ? "🏏" : "⚽"}</span>
                 {t.name} ({count})
               </button>
             );

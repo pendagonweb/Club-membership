@@ -3,14 +3,17 @@ import axios from "axios";
 
 const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 
-const POSITIONS = [
-  "Goalkeeper",
-  "Defender",
-  "Midfielder",
-  "Forward",
-  "Winger",
-  "Striker",
-];
+const POSITIONS_BY_SPORT = {
+  football: [
+    "Goalkeeper",
+    "Defender",
+    "Midfielder",
+    "Forward",
+    "Winger",
+    "Striker",
+  ],
+  cricket: ["Batsman", "Bowler", "All-Rounder", "Wicket-Keeper"],
+};
 
 /* ─── Field ─── */
 function Field({ label, value }) {
@@ -79,11 +82,10 @@ export default function PlayerRegistration() {
   const [toast, setToast] = useState(null);
   const [registered, setRegistered] = useState(false);
 
-  // ── Active tournament (drives hero + heading text) ──
   const [activeTournament, setActiveTournament] = useState(null);
   const [tournamentLoading, setTournamentLoading] = useState(true);
-  // add alongside the other lookup state
   const [memberType, setMemberType] = useState(null);
+  const [positions, setPositions] = useState(POSITIONS_BY_SPORT.football); // NEW
 
   const handleLookup = async () => {
     const id = membershipId.trim().toUpperCase();
@@ -102,6 +104,12 @@ export default function PlayerRegistration() {
         setMember(data.member);
         setMembershipExpired(!!data.membershipExpired);
         setMemberType(data.memberType || "member");
+        // NEW: use the sport-specific position list the backend already computed
+        setPositions(
+          data.positions ||
+            POSITIONS_BY_SPORT[data.tournament?.sport] ||
+            POSITIONS_BY_SPORT.football,
+        );
       }
     } catch (err) {
       setLookupError(
@@ -119,9 +127,14 @@ export default function PlayerRegistration() {
         if (data.success) {
           const active = (data.tournaments || []).find((t) => t.isActive);
           setActiveTournament(active || null);
+          if (active) {
+            setPositions(
+              POSITIONS_BY_SPORT[active.sport] || POSITIONS_BY_SPORT.football,
+            );
+          }
         }
       } catch {
-        // non-fatal  page still works, just shows a fallback title
+        // non-fatal
       } finally {
         setTournamentLoading(false);
       }
@@ -371,17 +384,17 @@ export default function PlayerRegistration() {
                   Playing Position
                 </p>
                 <div className="flex flex-wrap gap-2 mb-5">
-                  {POSITIONS.map((pos) => (
+                  {positions.map((pos) => (
                     <button
                       key={pos}
                       onClick={() => setPosition(pos)}
                       disabled={membershipExpired}
                       className={`px-3.5 py-1.5 rounded-lg text-sm font-medium border transition-all disabled:opacity-40 disabled:cursor-not-allowed
-                        ${
-                          position === pos
-                            ? "bg-blue-500 border-blue-500 text-white"
-                            : "bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50"
-                        }`}
+        ${
+          position === pos
+            ? "bg-blue-500 border-blue-500 text-white"
+            : "bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+        }`}
                     >
                       {pos}
                     </button>

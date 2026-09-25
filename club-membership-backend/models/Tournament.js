@@ -8,13 +8,19 @@ const tournamentSchema = new mongoose.Schema(
       trim: true,
       unique: true,
     },
-    // Only one tournament should be open for new registrations at a time.
+    // NEW: which sport this tournament is for
+    sport: {
+      type: String,
+      enum: ["football", "cricket"],
+      default: "football",
+      required: true,
+    },
     isActive: {
       type: Boolean,
       default: false,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 export default mongoose.model("Tournament", tournamentSchema);
