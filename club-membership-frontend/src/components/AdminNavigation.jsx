@@ -11,6 +11,7 @@ import {
   HiOutlineLogin,
   HiOutlineUserAdd,
   HiOutlineShieldCheck,
+  HiOutlineClipboardCheck,
   HiChevronRight,
 } from "react-icons/hi";
 
@@ -40,6 +41,7 @@ const MENU_ICONS = {
   "/login": HiOutlineLogin,
   "/register": HiOutlineUserAdd,
   "/admins": HiOutlineShieldCheck,
+  "/adminquiz": HiOutlineClipboardCheck,
 };
 
 export default function AdminNavigation({
@@ -60,6 +62,7 @@ export default function AdminNavigation({
     "/admingallery",
     "/adminactivities",
     "/admins",
+    "/adminquiz",
   ];
   const isHidden = HIDDEN_PATHS.includes(location.pathname); // ← just compute it, don't return yet
 
@@ -81,6 +84,9 @@ export default function AdminNavigation({
     { label: "User Home", path: "/" },
     { label: "User Login", path: "/login" },
     { label: "User Register", path: "/register" },
+    ...(isSuperAdmin || adminInfo?.permissions?.includes("quiz")
+      ? [{ label: "Quiz Results", path: "/adminquiz" }]
+      : []),
     ...(isSuperAdmin ? [{ label: "Manage Admins", path: "/admins" }] : []),
   ];
 

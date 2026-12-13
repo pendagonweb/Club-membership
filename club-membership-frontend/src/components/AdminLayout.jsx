@@ -14,6 +14,7 @@ const ROUTE_PERMISSIONS = {
   "/admingallery": "gallery",
   "/adminactivities": "activities",
   "/adminlogo": "logo",
+  "/adminquiz": "quiz",
 };
 
 function AccessDenied({ label }) {
@@ -36,6 +37,7 @@ export default function AdminLayout({ children }) {
   const [pendingCount, setPendingCount] = useState(0);
   const [membersCount, setMembersCount] = useState(0);
   const [juniorCount, setJuniorCount] = useState(0);
+  const [quizCount, setQuizCount] = useState(0);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -70,11 +72,16 @@ export default function AdminLayout({ children }) {
     if (!authToken) return;
     try {
       setLoading(true);
-      const [usersRes, juniorsRes] = await Promise.all([
+      const [usersRes, juniorsRes, quizRes] = await Promise.all([
         axios.get(`${VITE_BACKEND_URL}/api/admin/all-users`, {
           headers: { Authorization: `Bearer ${authToken}` },
         }),
         axios.get(`${VITE_BACKEND_URL}/api/juniors`),
+        axios
+          .get(`${VITE_BACKEND_URL}/api/quiz/admin/attempts`, {
+            headers: { Authorization: `Bearer ${authToken}` },
+          })
+          .catch(() => null),
       ]);
       const allUsers = usersRes.data.users || [];
       setMembersCount(
@@ -86,6 +93,9 @@ export default function AdminLayout({ children }) {
       setPendingCount(pending.length);
       setUsers(pending);
       setJuniorCount(juniorsRes.data.juniors?.length || 0);
+      if (quizRes?.data?.stats?.totalAttempts != null) {
+        setQuizCount(quizRes.data.stats.totalAttempts);
+      }
     } catch (err) {
       console.error("Failed to fetch users:", err);
     } finally {
@@ -125,6 +135,7 @@ export default function AdminLayout({ children }) {
         pendingCount={pendingCount}
         membersCount={membersCount}
         juniorCount={juniorCount}
+        quizCount={quizCount}
         loading={loading}
         onLogout={handleLogout}
         adminInfo={adminInfo}
@@ -133,6 +144,7 @@ export default function AdminLayout({ children }) {
         pendingCount={pendingCount}
         membersCount={membersCount}
         juniorCount={juniorCount}
+        quizCount={quizCount}
         loading={loading}
         adminInfo={adminInfo}
       />

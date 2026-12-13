@@ -11,6 +11,7 @@ const PERMISSION_LABELS = {
   gallery: "Gallery / Posters / News",
   activities: "Activities & Events",
   logo: "Site Logo",
+  quiz: "Quiz Attempts",
 };
 
 const emptyForm = {

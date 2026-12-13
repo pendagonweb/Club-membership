@@ -150,6 +150,157 @@ function LockScreen({ onUnlock }) {
 }
 
 /* ════════════════════════════════════
+   PDF EXPORT
+════════════════════════════════════ */
+const loadScript = (src) =>
+  new Promise((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`)) return resolve();
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+
+// Human readable summary of the active filter combination, used in the PDF
+// header and as part of the exported filename.
+const describePlayerFilters = ({
+  tournamentLabel,
+  filterPos,
+  search,
+  sortBy,
+}) => {
+  const parts = [tournamentLabel];
+  if (filterPos !== "All") parts.push(filterPos);
+  if (search.trim()) parts.push(`"${search.trim()}"`);
+  const sortLabel =
+    sortBy === "name"
+      ? "By Name"
+      : sortBy === "position"
+        ? "By Position"
+        : "Newest";
+  parts.push(sortLabel);
+  return parts.join(" · ");
+};
+
+const generatePlayersPdf = async (players, meta) => {
+  if (players.length === 0) {
+    alert("No players match the current filters.");
+    return;
+  }
+
+  await loadScript(
+    "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
+  );
+  const { jsPDF } = window.jspdf;
+
+  const summary = describePlayerFilters(meta);
+
+  const doc = new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: "a4",
+  });
+  const PAGE_W = doc.internal.pageSize.getWidth();
+  const PAGE_H = doc.internal.pageSize.getHeight();
+  const MARGIN = 10;
+  const HEADER_TOP_H = 22;
+  const ROW_H = 7.2;
+
+  const columns = [
+    { key: "idx", label: "#", width: 8 },
+    { key: "name", label: "Name", width: 48 },
+    { key: "membershipId", label: "Membership ID", width: 38 },
+    { key: "age", label: "Age", width: 14 },
+    { key: "phone", label: "Phone", width: 30 },
+    { key: "position", label: "Position", width: 32 },
+    { key: "tournament", label: "Tournament", width: 60 },
+  ];
+
+  const drawHeader = (pageNum, totalPages) => {
+    doc.setFontSize(14);
+    doc.setFont(undefined, "bold");
+    doc.text("KINGSTAR Player Registry", MARGIN, 12);
+
+    doc.setFontSize(8.5);
+    doc.setFont(undefined, "normal");
+    doc.text(
+      `Filter: ${summary}   |   Total: ${players.length}   |   Generated: ${new Date().toLocaleDateString()}`,
+      MARGIN,
+      17,
+    );
+
+    doc.setFontSize(7.5);
+    doc.text(`Page ${pageNum}/${totalPages}`, PAGE_W - MARGIN - 20, 12);
+
+    // Table header row
+    let x = MARGIN;
+    doc.setFillColor(30, 41, 59);
+    doc.rect(MARGIN, HEADER_TOP_H, PAGE_W - MARGIN * 2, ROW_H, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(8);
+    doc.setFont(undefined, "bold");
+    columns.forEach((col) => {
+      doc.text(col.label, x + 1.5, HEADER_TOP_H + ROW_H - 2);
+      x += col.width;
+    });
+    doc.setTextColor(0, 0, 0);
+    doc.setFont(undefined, "normal");
+  };
+
+  const rowsPerPage = Math.floor(
+    (PAGE_H - HEADER_TOP_H - ROW_H - MARGIN) / ROW_H,
+  );
+  const totalPages = Math.max(1, Math.ceil(players.length / rowsPerPage));
+
+  let pageNum = 1;
+  drawHeader(pageNum, totalPages);
+
+  players.forEach((p, idx) => {
+    const posOnPage = idx % rowsPerPage;
+
+    if (idx > 0 && posOnPage === 0) {
+      doc.addPage();
+      pageNum += 1;
+      drawHeader(pageNum, totalPages);
+    }
+
+    const y = HEADER_TOP_H + ROW_H + posOnPage * ROW_H;
+
+    if (idx % 2 === 1) {
+      doc.setFillColor(245, 247, 250);
+      doc.rect(MARGIN, y, PAGE_W - MARGIN * 2, ROW_H, "F");
+    }
+
+    const values = {
+      idx: String(idx + 1),
+      name: p.name || "",
+      membershipId: p.membershipId || "",
+      age: p.age ? String(p.age) : "",
+      phone: p.phone || "",
+      position: p.position || "",
+      tournament: p.tournament?.name || p.tournamentName || "",
+    };
+
+    let x = MARGIN;
+    doc.setFontSize(7.8);
+    columns.forEach((col) => {
+      const raw = String(values[col.key] ?? "");
+      const fitted = doc.splitTextToSize(raw, col.width - 2.5)[0] || "";
+      doc.text(fitted, x + 1.5, y + ROW_H - 2);
+      x += col.width;
+    });
+  });
+
+  const slug = summary
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+
+  doc.save(`kingstar-players-${slug || "all"}.pdf`);
+};
+
+/* ════════════════════════════════════
    ADMIN PLAYERS PAGE
 ════════════════════════════════════ */
 export default function PlayersAdmin() {
@@ -163,6 +314,7 @@ export default function PlayersAdmin() {
   const [filterPos, setFilterPos] = useState("All");
   const [sortBy, setSortBy] = useState("newest");
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   // ── Tournament state ──
   const [tournaments, setTournaments] = useState([]);
@@ -306,6 +458,27 @@ export default function PlayersAdmin() {
         );
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
+
+  const activeTabLabel =
+    activeTab === "all"
+      ? "All Tournaments"
+      : tournaments.find((t) => t._id === activeTab)?.name || "Tournament";
+
+  const handleExportPdf = async () => {
+    setExportingPdf(true);
+    try {
+      await generatePlayersPdf(filtered, {
+        tournamentLabel: activeTabLabel,
+        filterPos,
+        search,
+        sortBy,
+      });
+    } catch {
+      alert("Could not generate the PDF. Please try again.");
+    } finally {
+      setExportingPdf(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -497,6 +670,20 @@ export default function PlayersAdmin() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={handleExportPdf}
+              disabled={exportingPdf || filtered.length === 0}
+              className="h-8 px-3 rounded-lg border border-emerald-200 text-xs font-medium text-emerald-600 hover:bg-emerald-50 transition-colors flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {exportingPdf ? (
+                <>
+                  <span className="w-3 h-3 border-2 border-emerald-300 border-t-emerald-600 rounded-full animate-spin" />
+                  Exporting…
+                </>
+              ) : (
+                <>📄 Export PDF</>
+              )}
+            </button>
             <button
               onClick={() => {
                 fetchPlayers();

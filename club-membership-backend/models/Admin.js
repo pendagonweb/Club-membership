@@ -8,6 +8,7 @@ export const ADMIN_PERMISSIONS = [
   "gallery", // gallery, posters, news, news-cuttings, reports
   "activities", // homepage activities / events
   "logo", // site logo
+  "quiz", // view / manage quiz attempts
 ];
 
 const adminSchema = new mongoose.Schema(

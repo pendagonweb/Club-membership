@@ -35,6 +35,8 @@ const SingleNewsPage = lazy(() => import("./pages/SingleNewsPage"));
 const NriVoteUpdates = lazy(() => import("./pages/NriVoteUpdates"));
 const BloodBank = lazy(() => import("./pages/BloodBank"));
 const AdminManagement = lazy(() => import("./pages/AdminManagement"));
+const QuizPage = lazy(() => import("./pages/QuizPage"));
+const AdminQuizAttempts = lazy(() => import("./pages/AdminQuizAttempts"));
 
 function PageLoader() {
   return (
@@ -126,7 +128,7 @@ function App() {
             }
           />
           <Route
-            path="/player-register"
+            path="/kpl-player-register"
             element={
               <PublicLayout>
                 <PlayerRegistration />
@@ -229,6 +231,14 @@ function App() {
               </PublicLayout>
             }
           />
+          <Route
+            path="/quiz"
+            element={
+              <PublicLayout>
+                <QuizPage />
+              </PublicLayout>
+            }
+          />
 
           {/* ADMIN ROUTES */}
 
@@ -293,6 +303,14 @@ function App() {
             element={
               <AdminLayout>
                 <PanelList />
+              </AdminLayout>
+            }
+          />
+          <Route
+            path="/adminquiz"
+            element={
+              <AdminLayout>
+                <AdminQuizAttempts />
               </AdminLayout>
             }
           />

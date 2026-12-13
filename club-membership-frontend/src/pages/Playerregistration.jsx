@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
-
+import Bannerimage from "../assets/leaguebanner.png"
 const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 
 const POSITIONS_BY_SPORT = {
@@ -15,7 +15,6 @@ const POSITIONS_BY_SPORT = {
   cricket: ["Batsman", "Bowler", "All-Rounder", "Wicket-Keeper"],
 };
 
-/* ─── Field ─── */
 function Field({ label, value }) {
   return (
     <div className="flex flex-col gap-0.5">
@@ -226,7 +225,7 @@ export default function PlayerRegistration() {
       `}</style>
 
       {/* ── Hero: light gradient background, centered active tournament name ── */}
-      <div className="w-full bg-gradient-to-br from-blue-200 via-white to-sky-200 border-b border-blue-200/60 py-16 sm:py-20 px-4 flex items-center justify-center text-center">
+      {/* <div className="w-full bg-gradient-to-br from-blue-200 via-white to-sky-200 border-b border-blue-200/60 py-16 sm:py-20 px-4 flex items-center justify-center text-center">
         {" "}
         <div>
           <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-widest uppercase text-blue-500 bg-white/70 border border-blue-100 rounded-full px-3 py-1 mb-5 shadow-sm">
@@ -253,7 +252,8 @@ export default function PlayerRegistration() {
             </>
           )}
         </div>
-      </div>
+      </div> */}
+      <img src={Bannerimage} alt="" />
 
       <div className="min-h-screen bg-white flex flex-col items-center px-4 py-12 pb-20">
         <div className="w-full max-w-[680px]">

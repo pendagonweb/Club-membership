@@ -133,7 +133,7 @@ const MemberCard = ({ user, index, isLeader }) => {
               {user.nickname}
             </h3>
           )}
-          <p className="text-xs text-center text-gray-400  italic line-clamp-1">
+          <p className="sm:text-xs text-[8px] text-center text-gray-400  italic sm:line-clamp-1">
             {user.membershipId}
           </p>
 
@@ -169,7 +169,7 @@ const MemberCard = ({ user, index, isLeader }) => {
               title="Share member details on WhatsApp"
               className="flex w-6 h-6 items-center justify-center rounded-full bg-blue-50 hover:bg-blue-500 text-blue-600 hover:text-white text-xs font-semibold border border-blue-100 hover:border-blue-500 transition-all duration-200"
             >
-              <RiShareLine size={14} />
+              <RiShareLine size={14}/>
             </button>
 
             {/* WhatsApp direct chat button */}

@@ -8,6 +8,7 @@ import {
   HiOutlineLightningBolt,
   HiOutlineLogout,
   HiOutlineShieldCheck,
+  HiOutlineClipboardCheck,
 } from "react-icons/hi";
 
 const DESKTOP_TABS = [
@@ -48,6 +49,12 @@ const DESKTOP_TABS = [
     permission: "activities",
   },
   {
+    label: "Quiz",
+    path: "/adminquiz",
+    icon: HiOutlineClipboardCheck,
+    permission: "quiz",
+  },
+  {
     label: "Admins",
     path: "/admins",
     icon: HiOutlineShieldCheck,
@@ -80,6 +87,12 @@ const MOBILE_TABS = [
     icon: HiOutlineLightningBolt,
     permission: "activities",
   },
+  {
+    label: "Quiz",
+    path: "/adminquiz",
+    icon: HiOutlineClipboardCheck,
+    permission: "quiz",
+  },
 ];
 
 export default function AdminSidebar({
@@ -87,6 +100,7 @@ export default function AdminSidebar({
   pendingCount = 0,
   membersCount = 0,
   juniorCount = 0,
+  quizCount = 0,
   registrationCount = 0,
   loading = false,
   adminInfo,
@@ -109,6 +123,7 @@ export default function AdminSidebar({
     "/admin": pendingCount,
     "/users": membersCount,
     "/juniors": juniorCount,
+    "/adminquiz": quizCount,
     "/registration": registrationCount,
   };
 
@@ -218,7 +233,7 @@ export default function AdminSidebar({
                 <button
                   key={tab.path}
                   onClick={() => navigate(tab.path)}
-                  className="flex flex-col items-center justify-center gap-1 min-w-[56px] py-1"
+                  className="flex flex-col items-center justify-center gap-1 min-w-[48px] py-1"
                 >
                   <div className="relative">
                     <Icon
