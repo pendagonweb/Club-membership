@@ -20,6 +20,7 @@ import {
   Check,
 } from "lucide-react";
 import QuizBanner from "../assets/vijay-diwas-quiz-banner.jpg";
+import InstagramFollowButton from "../components/InstagramFollowButton";
 
 const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 
@@ -649,9 +650,23 @@ export default function QuizPage() {
                 {/* Participation note */}
                 <div className="mt-5 pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
                   Follow{" "}
-                  <span className="font-semibold text-slate-700">@kingstar.club</span>{" "}
+                  <a
+                    href="https://www.instagram.com/kingstar.club/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-pink-600 hover:underline"
+                  >
+                    @kingstar.club
+                  </a>{" "}
                   &{" "}
-                  <span className="font-semibold text-slate-700">@mybharatkasaragod</span>{" "}
+                  <a
+                    href="https://www.instagram.com/mybharatkasaragod/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-pink-600 hover:underline"
+                  >
+                    @mybharatkasaragod
+                  </a>{" "}
                   on Instagram to qualify for prizes.
                 </div>
               </div>
@@ -740,19 +755,26 @@ export default function QuizPage() {
                     </div>
                   </div>
 
-                  {/* Competition Guidelines Reminder */}
-                  <div className="rounded-2xl bg-amber-50/80 border border-amber-200/80 p-4 text-xs sm:text-sm text-amber-950 space-y-1.5">
-                    <p className="font-bold flex items-center gap-1.5">
-                      <Sparkles size={15} className="text-amber-600" />
-                      Winner Announcement
-                    </p>
-                    <p className="text-amber-900/90 leading-relaxed">
-                      Make sure you follow{" "}
-                      <span className="font-bold">@kingstar.club</span> &{" "}
-                      <span className="font-bold">@mybharatkasaragod</span> on
-                      Instagram. If scores are tied, the ₹555 1st prize winner
-                      will be decided by a draw.
-                    </p>
+                  {/* Competition Guidelines Reminder & Instagram Follow */}
+                  <div className="rounded-2xl bg-amber-50/80 border border-amber-200/80 p-4 text-xs sm:text-sm text-amber-950 space-y-3">
+                    <div className="space-y-1.5">
+                      <p className="font-bold flex items-center gap-1.5">
+                        <Sparkles size={15} className="text-amber-600" />
+                        Winner Announcement & Prize Qualification
+                      </p>
+                      <p className="text-amber-900/90 leading-relaxed">
+                        Make sure you follow{" "}
+                        <span className="font-bold">@kingstar.club</span> &{" "}
+                        <span className="font-bold">@mybharatkasaragod</span> on
+                        Instagram to qualify. If scores are tied, the ₹555 1st
+                        prize winner will be decided by a draw.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                      <InstagramFollowButton username="kingstar.club" />
+                      <InstagramFollowButton username="mybharatkasaragod" />
+                    </div>
                   </div>
 
                   <Link

@@ -19,17 +19,21 @@ const POSITION_COLORS = {
   "Wicket-Keeper": { bg: "#FDF4FF", text: "#7E22CE", border: "#E9D5FF" },
 };
 
+const POSITIONS_BY_SPORT = {
+  football: [
+    "Goalkeeper",
+    "Defender",
+    "Midfielder",
+    "Forward",
+    "Winger",
+    "Striker",
+  ],
+  cricket: ["Batsman", "Bowler", "All-Rounder", "Wicket-Keeper"],
+};
+
 const POSITIONS_ORDER = [
-  "Goalkeeper",
-  "Defender",
-  "Midfielder",
-  "Forward",
-  "Winger",
-  "Striker",
-  "Batsman",
-  "Bowler",
-  "All-Rounder",
-  "Wicket-Keeper", // NEW
+  ...POSITIONS_BY_SPORT.football,
+  ...POSITIONS_BY_SPORT.cricket,
 ];
 
 function PositionBadge({ position }) {
@@ -45,7 +49,7 @@ function PositionBadge({ position }) {
         color: c.text,
         border: `1px solid ${c.border}`,
       }}
-      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide"
+      className="inline-flex items-center w-fit justify-self-start whitespace-nowrap px-2 py-0.5 rounded-full text-[10.5px] font-semibold tracking-wide"
     >
       {position}
     </span>
@@ -207,13 +211,28 @@ const generatePlayersPdf = async (players, meta) => {
   const HEADER_TOP_H = 22;
   const ROW_H = 7.2;
 
+  const formatRightAction = (val) => {
+    if (val === true) return "Yes";
+    if (val === false) return "No";
+    return "—";
+  };
+
+  const includeRightAction = players.some(
+    (p) =>
+      p.sport === "cricket" ||
+      p.tournament?.sport === "cricket" ||
+      typeof p.rightActionBowling === "boolean",
+  );
+
   const columns = [
     { key: "idx", label: "#", width: 8 },
     { key: "name", label: "Name", width: 48 },
     { key: "membershipId", label: "Membership ID", width: 38 },
-    { key: "age", label: "Age", width: 14 },
     { key: "phone", label: "Phone", width: 30 },
     { key: "position", label: "Position", width: 32 },
+    ...(includeRightAction
+      ? [{ key: "rightActionBowling", label: "Right Action Bowl", width: 34 }]
+      : []),
     { key: "tournament", label: "Tournament", width: 60 },
   ];
 
@@ -276,9 +295,9 @@ const generatePlayersPdf = async (players, meta) => {
       idx: String(idx + 1),
       name: p.name || "",
       membershipId: p.membershipId || "",
-      age: p.age ? String(p.age) : "",
       phone: p.phone || "",
       position: p.position || "",
+      rightActionBowling: formatRightAction(p.rightActionBowling),
       tournament: p.tournament?.name || p.tournamentName || "",
     };
 
@@ -324,6 +343,13 @@ export default function PlayersAdmin() {
   const [newTournamentSport, setNewTournamentSport] = useState("football");
   const [creatingTournament, setCreatingTournament] = useState(false);
   const [tournamentActionError, setTournamentActionError] = useState("");
+
+  // ── Edit registration modal state ──
+  const [editingPlayer, setEditingPlayer] = useState(null);
+  const [editPosition, setEditPosition] = useState("");
+  const [editRightActionBowling, setEditRightActionBowling] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState("");
 
   useEffect(() => {
     if (unlocked) {
@@ -428,6 +454,69 @@ export default function PlayersAdmin() {
     setShowLogoutConfirm(false);
   };
 
+  const openEditModal = (player) => {
+    setEditingPlayer(player);
+    setEditPosition(player.position || "");
+    if (typeof player.rightActionBowling === "boolean") {
+      setEditRightActionBowling(player.rightActionBowling ? "yes" : "no");
+    } else {
+      setEditRightActionBowling("");
+    }
+    setEditError("");
+  };
+
+  const closeEditModal = () => {
+    if (savingEdit) return;
+    setEditingPlayer(null);
+    setEditPosition("");
+    setEditRightActionBowling("");
+    setEditError("");
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingPlayer) return;
+    const sport =
+      editingPlayer.tournament?.sport || editingPlayer.sport || "football";
+    const isCricket = sport === "cricket";
+
+    if (!editPosition) {
+      setEditError("Please select a playing position.");
+      return;
+    }
+    if (isCricket && !editRightActionBowling) {
+      setEditError(
+        'Please answer "Right Action ബൗളിംഗ് ചെയ്യാൻ അറിയാമോ?"',
+      );
+      return;
+    }
+
+    setSavingEdit(true);
+    setEditError("");
+    try {
+      const { data } = await axios.patch(
+        `${API}/api/players/${editingPlayer._id}`,
+        {
+          position: editPosition,
+          ...(isCricket
+            ? { rightActionBowling: editRightActionBowling === "yes" }
+            : {}),
+        },
+      );
+      if (data.success && data.player) {
+        setPlayers((prev) =>
+          prev.map((p) => (p._id === data.player._id ? data.player : p)),
+        );
+        setEditingPlayer(null);
+      }
+    } catch (err) {
+      setEditError(
+        err.response?.data?.message || "Could not update registration.",
+      );
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   if (!unlocked) return <LockScreen onUnlock={() => setUnlocked(true)} />;
 
   const positionCounts = POSITIONS_ORDER.reduce((acc, pos) => {
@@ -459,10 +548,19 @@ export default function PlayersAdmin() {
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
 
+  const activeTabTournament = tournaments.find((t) => t._id === activeTab);
   const activeTabLabel =
     activeTab === "all"
       ? "All Tournaments"
-      : tournaments.find((t) => t._id === activeTab)?.name || "Tournament";
+      : activeTabTournament?.name || "Tournament";
+  const showRightActionCol =
+    activeTabTournament?.sport === "cricket" ||
+    filtered.some(
+      (p) =>
+        p.sport === "cricket" ||
+        p.tournament?.sport === "cricket" ||
+        typeof p.rightActionBowling === "boolean",
+    );
 
   const handleExportPdf = async () => {
     setExportingPdf(true);
@@ -501,6 +599,170 @@ export default function PlayersAdmin() {
         }
         .modal-in { animation: fadeInScale 0.2s ease; }
       `}</style>
+
+      {/* ── Edit registration modal ── */}
+      {editingPlayer && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-blue-950/20 backdrop-blur-sm">
+          <div className="modal-in bg-white border border-blue-100 rounded-2xl shadow-xl px-6 py-6 w-full max-w-md max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Edit Registration
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  Only registration answers can be edited; membership details are
+                  read-only.
+                </p>
+              </div>
+              <button
+                onClick={closeEditModal}
+                disabled={savingEdit}
+                className="text-slate-400 hover:text-slate-600 text-lg leading-none"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Read-only member summary */}
+            <div className="bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-3 mb-4 grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <p className="text-[9px] font-semibold tracking-widest uppercase text-slate-400">
+                  Player
+                </p>
+                <p className="font-semibold text-slate-800 truncate">
+                  {editingPlayer.name}
+                </p>
+              </div>
+              <div>
+                <p className="text-[9px] font-semibold tracking-widest uppercase text-slate-400">
+                  Membership ID
+                </p>
+                <p className="font-mono text-slate-700 truncate">
+                  {editingPlayer.membershipId}
+                </p>
+              </div>
+              <div>
+                <p className="text-[9px] font-semibold tracking-widest uppercase text-slate-400">
+                  Phone
+                </p>
+                <p className="text-slate-700">{editingPlayer.phone || "—"}</p>
+              </div>
+              <div>
+                <p className="text-[9px] font-semibold tracking-widest uppercase text-slate-400">
+                  Tournament
+                </p>
+                <p className="text-slate-700 truncate">
+                  {editingPlayer.tournament?.name ||
+                    editingPlayer.tournamentName ||
+                    "—"}
+                </p>
+              </div>
+            </div>
+
+            {/* Editable position */}
+            {(() => {
+              const sport =
+                editingPlayer.tournament?.sport ||
+                editingPlayer.sport ||
+                "football";
+              const sportPositions =
+                POSITIONS_BY_SPORT[sport] || POSITIONS_BY_SPORT.football;
+              const isCricket = sport === "cricket";
+
+              return (
+                <>
+                  <div className="mb-4">
+                    <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">
+                      Playing Position
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {sportPositions.map((pos) => (
+                        <button
+                          key={pos}
+                          type="button"
+                          onClick={() => setEditPosition(pos)}
+                          disabled={savingEdit}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all
+                            ${
+                              editPosition === pos
+                                ? "bg-blue-500 border-blue-500 text-white"
+                                : "bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                            }`}
+                        >
+                          {pos}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {isCricket && (
+                    <div className="mb-4">
+                      <p className="text-xs font-semibold text-slate-700 mb-2">
+                        Right Action ബൗളിംഗ് ചെയ്യാൻ അറിയാമോ?{" "}
+                        <span className="text-red-500">*</span>
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { value: "yes", label: "Yes" },
+                          { value: "no", label: "No" },
+                        ].map((opt) => (
+                          <label
+                            key={opt.value}
+                            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border cursor-pointer transition-all
+                              ${
+                                editRightActionBowling === opt.value
+                                  ? "bg-blue-50 border-blue-500 text-blue-700"
+                                  : "bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                              }`}
+                          >
+                            <input
+                              type="radio"
+                              name="editRightActionBowling"
+                              value={opt.value}
+                              checked={editRightActionBowling === opt.value}
+                              onChange={(e) =>
+                                setEditRightActionBowling(e.target.value)
+                              }
+                              disabled={savingEdit}
+                              className="accent-blue-500 w-3.5 h-3.5"
+                            />
+                            <span>{opt.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+
+            {editError && (
+              <p className="text-xs text-red-500 bg-red-50 border border-red-100 rounded-lg px-3 py-2 mb-4">
+                {editError}
+              </p>
+            )}
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={closeEditModal}
+                disabled={savingEdit}
+                className="flex-1 h-10 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-40"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveEdit}
+                disabled={savingEdit}
+                className="flex-1 h-10 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold transition-colors disabled:opacity-40"
+              >
+                {savingEdit ? "Saving…" : "Save Changes"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Logout confirm modal ── */}
       {showLogoutConfirm && (
@@ -655,7 +917,7 @@ export default function PlayersAdmin() {
 
       {/* ── Top bar ── */}
       <div className="bg-white border-b border-blue-50 sticky top-0 z-20 shadow-sm">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-blue-500 flex items-center justify-center text-base">
               ⚽
@@ -703,7 +965,7 @@ export default function PlayersAdmin() {
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
         {/* ── Tournament tabs ── */}
         <div className="flex items-center gap-2 mb-4 flex-wrap">
           <button
@@ -845,7 +1107,7 @@ export default function PlayersAdmin() {
               <button
                 key={pos}
                 onClick={() => setFilterPos(pos)}
-                className={`h-10 px-3.5 rounded-xl text-xs font-semibold border transition-all whitespace-nowrap
+                className={`h-8 px-2 rounded-xl text-xs font-semibold border transition-all whitespace-nowrap
                   ${
                     filterPos === pos
                       ? "bg-blue-500 border-blue-500 text-white"
@@ -939,19 +1201,26 @@ export default function PlayersAdmin() {
         {!loading && !error && filtered.length > 0 && (
           <div className="space-y-2 fade-in">
             {/* Table header (desktop) */}
-            <div className="hidden sm:grid grid-cols-[2rem_1fr_1fr_1fr_1fr_1fr_1fr] gap-4 px-5 py-2">
+            <div
+              className={`hidden md:grid gap-4 items-center px-5 py-2 ${
+                showRightActionCol
+                  ? "grid-cols-[2rem_1.85fr_1.15fr_1fr_0.85fr_0.8fr_1.35fr_4.25rem]"
+                  : "grid-cols-[2rem_2fr_1.2fr_1.05fr_0.9fr_1.45fr_4.25rem]"
+              }`}
+            >
               {[
                 "#",
                 "Name",
                 "Membership ID",
-                "Age",
                 "Phone",
                 "Position",
+                ...(showRightActionCol ? ["Right Action Bowl"] : []),
                 "Tournament",
+                "Actions",
               ].map((h) => (
                 <span
                   key={h}
-                  className="text-[10px] font-semibold tracking-widest uppercase text-blue-400"
+                  className="text-[10px] font-semibold tracking-widest uppercase text-blue-400 whitespace-nowrap"
                 >
                   {h}
                 </span>
@@ -964,30 +1233,50 @@ export default function PlayersAdmin() {
                 className="bg-white border border-blue-50 rounded-2xl hover:border-blue-200 hover:shadow-sm transition-all"
               >
                 {/* Desktop row */}
-                <div className="hidden sm:grid grid-cols-[2rem_1fr_1fr_1fr_1fr_1fr_1fr] gap-4 items-center px-5 py-4">
+                <div
+                  className={`hidden md:grid gap-4 items-center px-5 py-4 ${
+                    showRightActionCol
+                      ? "grid-cols-[2rem_1.85fr_1.15fr_1fr_0.85fr_0.8fr_1.35fr_4.25rem]"
+                      : "grid-cols-[2rem_2fr_1.2fr_1.05fr_0.9fr_1.45fr_4.25rem]"
+                  }`}
+                >
                   <span className="text-xs font-bold text-blue-200">
                     {String(idx + 1).padStart(2, "0")}
                   </span>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900 leading-tight">
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-semibold text-slate-900 leading-snug">
                       {player.name}
                     </p>
                     {player.nickname && (
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-slate-400 truncate">
                         "{player.nickname}"
                       </p>
                     )}
                   </div>
-                  <span className="text-xs font-mono text-slate-500">
+                  <span className="text-xs font-mono text-slate-500 whitespace-nowrap">
                     {player.membershipId}
                   </span>
-                  <span className="text-sm text-slate-600">
-                    {player.age ? `${player.age} yrs` : ""}
-                  </span>
-                  <span className="text-sm text-slate-600">
+                  <span className="text-sm text-slate-600 whitespace-nowrap">
                     {player.phone || ""}
                   </span>
                   <PositionBadge position={player.position} />
+                  {showRightActionCol && (
+                    <span>
+                      {typeof player.rightActionBowling === "boolean" ? (
+                        <span
+                          className={`inline-flex items-center w-fit px-2 py-0.5 rounded-full text-[10.5px] font-semibold border whitespace-nowrap ${
+                            player.rightActionBowling
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-slate-50 text-slate-600 border-slate-200"
+                          }`}
+                        >
+                          {player.rightActionBowling ? "Yes" : "No"}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-300">—</span>
+                      )}
+                    </span>
+                  )}
                   <span
                     className={`text-[11px] font-semibold truncate ${
                       player.tournament?.isActive
@@ -998,17 +1287,24 @@ export default function PlayersAdmin() {
                   >
                     {player.tournament?.name || player.tournamentName || "—"}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(player)}
+                    className="w-fit justify-self-start h-7 px-3 rounded-lg border border-blue-100 text-[11px] font-semibold text-blue-600 hover:bg-blue-50 transition-colors"
+                  >
+                    Edit
+                  </button>
                 </div>
 
                 {/* Mobile card */}
-                <div className="sm:hidden px-4 py-4">
+                <div className="md:hidden px-4 py-4">
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="flex items-center gap-3">
                       <span className="text-xs font-bold text-blue-200 w-5">
                         {String(idx + 1).padStart(2, "0")}
                       </span>
                       <div>
-                        <p className="text-sm font-bold text-slate-900">
+                        <p className="text-[15px] font-bold text-slate-900">
                           {player.name}
                         </p>
                         {player.nickname && (
@@ -1018,23 +1314,24 @@ export default function PlayersAdmin() {
                         )}
                       </div>
                     </div>
-                    <PositionBadge position={player.position} />
+                    <div className="flex items-center gap-2">
+                      <PositionBadge position={player.position} />
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(player)}
+                        className="h-7 px-2.5 rounded-lg border border-blue-100 text-[11px] font-semibold text-blue-600 hover:bg-blue-50 transition-colors"
+                      >
+                        Edit
+                      </button>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-3 pl-8 mb-2">
+                  <div className="grid grid-cols-2 gap-3 pl-8 mb-2">
                     <div>
                       <p className="text-[9px] font-semibold tracking-widest uppercase text-blue-400 mb-0.5">
                         ID
                       </p>
                       <p className="sm:text-xs text-[10px] font-mono text-slate-600">
                         {player.membershipId}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[9px] font-semibold tracking-widest uppercase text-blue-400 mb-0.5">
-                        Age
-                      </p>
-                      <p className="sm:text-xs text-[10px] text-slate-600">
-                        {player.age ? `${player.age} yrs` : ""}
                       </p>
                     </div>
                     <div>
@@ -1046,6 +1343,22 @@ export default function PlayersAdmin() {
                       </p>
                     </div>
                   </div>
+                  {(player.sport === "cricket" ||
+                    player.tournament?.sport === "cricket" ||
+                    typeof player.rightActionBowling === "boolean") && (
+                    <div className="pl-8 mb-2">
+                      <p className="text-[9px] font-semibold tracking-widest uppercase text-blue-400 mb-0.5">
+                        Right Action Bowling
+                      </p>
+                      <p className="text-[11px] font-semibold text-slate-700">
+                        {typeof player.rightActionBowling === "boolean"
+                          ? player.rightActionBowling
+                            ? "Yes"
+                            : "No"
+                          : "—"}
+                      </p>
+                    </div>
+                  )}
                   <div className="pl-8">
                     <p className="text-[9px] font-semibold tracking-widest uppercase text-blue-400 mb-0.5">
                       Tournament

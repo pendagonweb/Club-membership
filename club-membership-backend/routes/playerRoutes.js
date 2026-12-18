@@ -4,6 +4,7 @@ import {
   fetchMemberByMembershipId,
   registerPlayer,
   getAllPlayers,
+  updatePlayerRegistration,
 } from "../controller/playerController.js";
 import {
   listTournaments,
@@ -28,5 +29,8 @@ router.post("/tournaments", createTournament);
 router.patch("/tournaments/:id/activate", activateTournament);
 router.patch("/tournaments/:id/close", closeTournament);
 router.delete("/tournaments/:id", deleteTournament);
+
+// Admin: edit registration-specific fields (position, rightActionBowling)
+router.patch("/:id", updatePlayerRegistration);
 
 export default router;

@@ -31,6 +31,12 @@ const playerRegistrationSchema = new mongoose.Schema(
     nickname: { type: String },
     bloodGroup: { type: String },
     position: { type: String, required: true, trim: true },
+    rightActionBowling: {
+      type: Boolean,
+      required: function () {
+        return this.sport === "cricket";
+      },
+    },
     registeredAt: { type: Date, default: Date.now },
   },
   { timestamps: true },

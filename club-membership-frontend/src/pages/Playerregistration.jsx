@@ -76,6 +76,7 @@ export default function PlayerRegistration() {
   const [lookupError, setLookupError] = useState("");
 
   const [position, setPosition] = useState("");
+  const [rightActionBowling, setRightActionBowling] = useState("");
   const [submitLoading, setSubmitLoading] = useState(false);
 
   const [toast, setToast] = useState(null);
@@ -84,7 +85,10 @@ export default function PlayerRegistration() {
   const [activeTournament, setActiveTournament] = useState(null);
   const [tournamentLoading, setTournamentLoading] = useState(true);
   const [memberType, setMemberType] = useState(null);
+  const [sport, setSport] = useState("football");
   const [positions, setPositions] = useState(POSITIONS_BY_SPORT.football); // NEW
+
+  const isCricket = sport === "cricket";
 
   const handleLookup = async () => {
     const id = membershipId.trim().toUpperCase();
@@ -95,6 +99,7 @@ export default function PlayerRegistration() {
     setMembershipExpired(false);
     setMemberType(null);
     setPosition("");
+    setRightActionBowling("");
     try {
       const { data } = await axios.get(
         `${API}/api/players/lookup/${encodeURIComponent(id)}`,
@@ -103,6 +108,7 @@ export default function PlayerRegistration() {
         setMember(data.member);
         setMembershipExpired(!!data.membershipExpired);
         setMemberType(data.memberType || "member");
+        setSport(data.tournament?.sport || "football");
         // NEW: use the sport-specific position list the backend already computed
         setPositions(
           data.positions ||
@@ -127,6 +133,7 @@ export default function PlayerRegistration() {
           const active = (data.tournaments || []).find((t) => t.isActive);
           setActiveTournament(active || null);
           if (active) {
+            setSport(active.sport || "football");
             setPositions(
               POSITIONS_BY_SPORT[active.sport] || POSITIONS_BY_SPORT.football,
             );
@@ -151,6 +158,13 @@ export default function PlayerRegistration() {
       showToast("Please select a playing position.", "error");
       return;
     }
+    if (isCricket && !rightActionBowling) {
+      showToast(
+        'Please answer "Right Action ബൗളിംഗ് ചെയ്യാൻ അറിയാമോ?"',
+        "error",
+      );
+      return;
+    }
     if (membershipExpired) {
       showToast(
         "Your membership has expired. Please renew before registering.",
@@ -163,6 +177,9 @@ export default function PlayerRegistration() {
       const { data } = await axios.post(`${API}/api/players/register`, {
         membershipId: member.membershipId,
         position,
+        ...(isCricket
+          ? { rightActionBowling: rightActionBowling === "yes" }
+          : {}),
       });
       if (data.success) {
         setRegistered(true);
@@ -183,6 +200,7 @@ export default function PlayerRegistration() {
     setMember(null);
     setMembershipExpired(false);
     setPosition("");
+    setRightActionBowling("");
     setLookupError("");
     setRegistered(false);
   };
@@ -401,9 +419,58 @@ export default function PlayerRegistration() {
                   ))}
                 </div>
 
+                {isCricket && (
+                  <div className="mb-5">
+                    <p className="text-xs font-semibold text-slate-700 mb-2.5">
+                      Right Action ബൗളിംഗ് ചെയ്യാൻ അറിയാമോ?{" "}
+                      <span className="text-red-500">*</span>
+                    </p>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {[
+                        { value: "yes", label: "Yes" },
+                        { value: "no", label: "No" },
+                      ].map((opt) => (
+                        <label
+                          key={opt.value}
+                          className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium border transition-all
+                            ${
+                              membershipExpired
+                                ? "opacity-40 cursor-not-allowed"
+                                : "cursor-pointer"
+                            }
+                            ${
+                              rightActionBowling === opt.value
+                                ? "bg-blue-50 border-blue-500 text-blue-700"
+                                : "bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                            }`}
+                        >
+                          <input
+                            type="radio"
+                            name="rightActionBowling"
+                            value={opt.value}
+                            checked={rightActionBowling === opt.value}
+                            onChange={(e) =>
+                              setRightActionBowling(e.target.value)
+                            }
+                            disabled={membershipExpired}
+                            required
+                            className="accent-blue-500 w-4 h-4"
+                          />
+                          <span>{opt.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <button
                   onClick={handleRegister}
-                  disabled={!position || submitLoading || membershipExpired}
+                  disabled={
+                    !position ||
+                    (isCricket && !rightActionBowling) ||
+                    submitLoading ||
+                    membershipExpired
+                  }
                   className="w-full h-11 rounded-xl bg-blue-500 hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
                 >
                   {submitLoading ? (
@@ -443,6 +510,14 @@ export default function PlayerRegistration() {
                 registered as{" "}
                 <span className="font-semibold text-slate-800">{position}</span>
               </p>
+              {isCricket && rightActionBowling && (
+                <p className="text-xs text-slate-500 mb-1">
+                  Right Action Bowling:{" "}
+                  <span className="font-semibold text-slate-700">
+                    {rightActionBowling === "yes" ? "Yes" : "No"}
+                  </span>
+                </p>
+              )}
               <p className="text-xs text-slate-400 mb-6">
                 {member.membershipId}
               </p>

@@ -47,6 +47,16 @@ const calcAgeFromDob = (dob) => {
 // Junior membershipIds aren't forced to uppercase at registration time, so match case-insensitively.
 const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const parseRightActionBowling = (value) => {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === "yes") return true;
+    if (normalized === "no") return false;
+  }
+  return undefined;
+};
+
 /* Fetch member details by membershipId, scoped to whichever tournament is currently open.
    Tries the approved-User registry first; if nothing matches there, falls back to the
    Junior registry. Juniors have no membershipStatus/expiryDate, so `membershipExpired`
@@ -174,7 +184,7 @@ export const registerPlayer = async (req, res) => {
       });
     }
 
-    const { membershipId, position } = req.body;
+    const { membershipId, position, rightActionBowling } = req.body;
     const idUpper = String(membershipId || "")
       .trim()
       .toUpperCase();
@@ -186,6 +196,19 @@ export const registerPlayer = async (req, res) => {
         success: false,
         message: `Invalid position for a ${activeTournament.sport} tournament. Choose one of: ${validPositions.join(", ")}.`,
       });
+    }
+
+    let parsedRightActionBowling;
+    if (activeTournament.sport === "cricket") {
+      parsedRightActionBowling = parseRightActionBowling(rightActionBowling);
+
+      if (typeof parsedRightActionBowling !== "boolean") {
+        return res.status(400).json({
+          success: false,
+          message:
+            'Please answer "Right Action ബൗളിംഗ് ചെയ്യാൻ അറിയാമോ?" (Yes or No).',
+        });
+      }
     }
 
     /* 1) Regular approved member — expiry check applies */
@@ -227,6 +250,9 @@ export const registerPlayer = async (req, res) => {
         nickname: user.nickname,
         bloodGroup: user.bloodGroup,
         position,
+        ...(activeTournament.sport === "cricket"
+          ? { rightActionBowling: parsedRightActionBowling }
+          : {}),
       });
 
       return res.status(201).json({
@@ -275,6 +301,9 @@ export const registerPlayer = async (req, res) => {
       nickname: null,
       bloodGroup: null,
       position,
+      ...(activeTournament.sport === "cricket"
+        ? { rightActionBowling: parsedRightActionBowling }
+        : {}),
     });
 
     return res.status(201).json({
@@ -289,6 +318,60 @@ export const registerPlayer = async (req, res) => {
         message: "Duplicate registration detected.",
       });
     }
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/* Admin: update only registration-specific fields (position, rightActionBowling) */
+export const updatePlayerRegistration = async (req, res) => {
+  try {
+    const player = await PlayerRegistration.findById(req.params.id).populate(
+      "tournament",
+      "name isActive sport",
+    );
+
+    if (!player) {
+      return res.status(404).json({
+        success: false,
+        message: "Player registration not found.",
+      });
+    }
+
+    const sport = player.tournament?.sport || player.sport || "football";
+    const validPositions =
+      POSITIONS_BY_SPORT[sport] || POSITIONS_BY_SPORT.football;
+    const { position, rightActionBowling } = req.body;
+
+    if (!validPositions.includes(position)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid position for a ${sport} tournament. Choose one of: ${validPositions.join(", ")}.`,
+      });
+    }
+
+    player.position = position;
+
+    if (sport === "cricket") {
+      const parsedRightActionBowling =
+        parseRightActionBowling(rightActionBowling);
+      if (typeof parsedRightActionBowling !== "boolean") {
+        return res.status(400).json({
+          success: false,
+          message:
+            'Please answer "Right Action ബൗളിംഗ് ചെയ്യാൻ അറിയാമോ?" (Yes or No).',
+        });
+      }
+      player.rightActionBowling = parsedRightActionBowling;
+    }
+
+    await player.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Registration updated successfully.",
+      player,
+    });
+  } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 };
