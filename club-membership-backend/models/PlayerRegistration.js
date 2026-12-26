@@ -44,11 +44,17 @@ const playerRegistrationSchema = new mongoose.Schema(
 
 playerRegistrationSchema.index(
   { userId: 1, tournament: 1 },
-  { unique: true, sparse: true },
+  {
+    unique: true,
+    partialFilterExpression: { userId: { $type: "objectId" } },
+  },
 );
 playerRegistrationSchema.index(
   { juniorId: 1, tournament: 1 },
-  { unique: true, sparse: true },
+  {
+    unique: true,
+    partialFilterExpression: { juniorId: { $type: "objectId" } },
+  },
 );
 playerRegistrationSchema.index({ tournament: 1 });
 
